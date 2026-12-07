@@ -4,10 +4,6 @@
 
 // ----- 1. 설정값 (여기만 바꾸면 돼요) -----
 
-// 설문 링크 (구글 폼 주소가 나오면 따옴표 안의 주소만 바꾸면 돼요)
-const SURVEY_1_URL = "https://docs.google.com/forms/d/e/1FAIpQLSffXu6LiA-rMsAL96_sl_RPNV-AljrJRT0wVzSbigFyVZ-f_Q/viewform?usp=header";  // 체험 전 1차 설문 → 맨 처음 설문 화면에 보여요
-const SURVEY_2_URL = "https://docs.google.com/forms/d/e/1FAIpQLSda6vF51R5UCWbrso5i9q05raTT4cpNBw-jDPmS-W6PYBxTzQ/formResponse";  // 체험 후 2차 설문 → 반납 완료 화면에 보여요
-
 // 티처블 머신에서 [모델 업로드] 후 받은 주소를 넣으세요.
 // 비워 두면 버튼으로 흉내 내는 "헬멧 없이 체험 모드"로만 동작해요.
 // 예) "https://teachablemachine.withgoogle.com/models/AbCdEf123/"
@@ -34,11 +30,20 @@ const UNLOCK_FEE = 1000;        // 잠금 해제 요금(원)
 const FEE_PER_MINUTE = 150;     // 분당 요금(원)
 
 // 화면에 보여 줄 가상의 킥보드
+// x, y: 지도 위 핀 위치 (화면 왼쪽 위에서부터 %, y는 30 이하로 두면 시트에 가려지지 않아요)
 const KICKBOARDS = [
-  { id: "TT-0412", battery: 82, distance: 120, rangeKm: 24 },
-  { id: "TT-1087", battery: 54, distance: 260, rangeKm: 15 },
-  { id: "TT-2231", battery: 28, distance: 410, rangeKm: 8 },
+  { id: "TT-0412", battery: 82, distance: 120, rangeKm: 24, x: 30, y: 15 },
+  { id: "TT-1087", battery: 54, distance: 260, rangeKm: 15, x: 72, y: 21 },
+  { id: "TT-2231", battery: 28, distance: 410, rangeKm: 8,  x: 20, y: 29 },
 ];
+
+// 킥보드 아이콘 그림
+const SCOOTER_ICON = `
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+       stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/>
+    <path d="M7.5 18h9"/><path d="M19 15.5 15.5 4"/><path d="M13 4h4.5"/>
+  </svg>`;
 
 
 // ----- 2. 앱이 기억하는 상태 -----
@@ -77,13 +82,15 @@ function showScreen(name) {
   document.querySelectorAll(".screen").forEach((screen) => {
     screen.hidden = screen.id !== "screen-" + name;
   });
+  document.querySelector(".app").dataset.screen = name; // 지도를 보여 줄지 CSS가 정해요
   window.scrollTo(0, 0);
 
   // 대여 전 화면으로 돌아가면 카메라 끄기
-  if (name === "survey" || name === "home" || name === "detail") {
+  if (name === "home" || name === "detail") {
     stopLoop();
     stopCamera();
   }
+  if (name === "home") selectPin(null); // 목록으로 돌아오면 핀 선택 풀기
 }
 
 // data-go="화면이름" 이 붙은 버튼은 누르면 그 화면으로 이동
@@ -231,23 +238,47 @@ function displayPercent(probability, now) {
 
 function renderBoardList() {
   const list = $("board-list");
+  const pins = $("map-pins");
   list.innerHTML = "";
+  pins.innerHTML = "";
 
-  KICKBOARDS.forEach((board, index) => {
+  KICKBOARDS.forEach((board) => {
+    const low = board.battery < 30 ? "low" : "";
+
+    // 아래 시트의 목록 한 줄
     const item = document.createElement("li");
     item.innerHTML = `
       <button class="board" type="button">
-        <span class="board-num">${index + 1}</span>
+        <span class="board-icon">${SCOOTER_ICON}</span>
         <span>
-          <span class="board-name">${board.id}</span><br>
-          <span class="board-meta">${board.distance}m 거리 · 배터리 ${board.battery}%</span>
+          <span class="board-name">${board.id}</span>
+          <span class="board-meta">${board.distance}m · 약 ${board.rangeKm}km 주행 가능</span>
         </span>
-        <span class="battery ${board.battery < 30 ? "low" : ""}">
-          <span style="width:${board.battery}%"></span>
+        <span class="batt ${low}">
+          <span class="batt-icon"><i style="width:${board.battery}%"></i></span>${board.battery}%
         </span>
       </button>`;
     item.querySelector("button").addEventListener("click", () => openDetail(board));
     list.appendChild(item);
+
+    // 지도 위 핀
+    const pin = document.createElement("button");
+    pin.type = "button";
+    pin.className = "pin " + low;
+    pin.dataset.id = board.id;
+    pin.style.left = board.x + "%";
+    pin.style.top = board.y + "%";
+    pin.setAttribute("aria-label", `${board.id} 킥보드, 배터리 ${board.battery}%`);
+    pin.innerHTML = `${SCOOTER_ICON}<span>${board.battery}%</span>`;
+    pin.addEventListener("click", () => openDetail(board));
+    pins.appendChild(pin);
+  });
+}
+
+// 고른 킥보드의 핀을 크게 표시 (null 이면 모두 풀기)
+function selectPin(board) {
+  document.querySelectorAll(".pin").forEach((pin) => {
+    pin.classList.toggle("selected", !!board && pin.dataset.id === board.id);
   });
 }
 
@@ -261,7 +292,9 @@ function openDetail(board) {
   $("detail-range").textContent = board.rangeKm + "km";
   $("detail-unlock").textContent = won(UNLOCK_FEE);
   $("detail-perMin").textContent = "분당 " + won(FEE_PER_MINUTE);
+  $("detail-icon").innerHTML = SCOOTER_ICON;
   showScreen("detail");
+  selectPin(board);
 }
 
 
@@ -549,11 +582,8 @@ function won(amount) {
 // ----- 시작 -----
 // 확률 막대의 기준선을 PASS_PROBABILITY 위치에 맞추기
 document.querySelector(".bar-line").style.left = PASS_PROBABILITY * 100 + "%";
-// 설문 링크 버튼에 위에서 정한 주소 넣기
-$("survey-link-1").href = SURVEY_1_URL;
-$("survey-link-2").href = SURVEY_2_URL;
 renderBoardList();
-showScreen("survey");  // 사이트를 열면 설문 화면부터 보여요
+showScreen("home");  // 사이트를 열면 킥보드 목록부터 보여요
 
 // 사이트가 열리자마자 AI 모델을 미리 내려받아 둬요 (킥보드를 고르는 동안 준비)
 if (hasModel) loadModel().catch(() => {}); // 오류는 [인증 시작] 때 화면에 보여 줘요
