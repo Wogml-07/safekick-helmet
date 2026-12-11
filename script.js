@@ -5,7 +5,7 @@
 // ----- 1. 설정값 (여기만 바꾸면 돼요) -----
 
 // 티처블 머신에서 [모델 업로드] 후 받은 주소를 넣으세요.
-// 비워 두면 버튼으로 흉내 내는 "헬멧 없이 체험 모드"로만 동작해요.
+// 비워 두면 실제 헬멧은 확인하지 못하고, 가상 헬멧으로만 체험할 수 있어요.
 // 예) "https://teachablemachine.withgoogle.com/models/AbCdEf123/"
 const MODEL_URL = "https://teachablemachine.withgoogle.com/models/YsfzHJrai/";
 
@@ -50,15 +50,16 @@ const SCOOTER_ICON = `
 
 const hasModel = MODEL_URL.trim() !== "";  // 모델 주소를 넣었는지
 
-// 헬멧 없이 체험 모드: 카메라·AI 대신 버튼으로 헬멧 착용 여부를 흉내 내요.
-// 시작 화면의 스위치로 켜고 끌 수 있고, 모델 주소가 비어 있으면 항상 켜져 있어요.
-let devMode = !hasModel;
+// 가상 헬멧: 헬멧이 없는 사람은 카메라 속 내 얼굴에 헬멧을 씌워서 체험해요. (그리기는 helmet.js)
+let virtualHelmet = false;     // 지금 가상 헬멧을 쓰고 있는지
+let usedVirtualHelmet = false; // 이번 대여에서 가상 헬멧을 쓴 적이 있는지
+let noCamera = false;          // 카메라를 켤 수 없어서 그림 얼굴로 체험하는지
 
 let selectedBoard = null;  // 고른 킥보드
 let model = null;          // 불러온 AI 모델 (한 번만 불러옴)
 let webcam = null;         // 카메라
-let camBox = null;         // 지금 카메라(또는 헬멧 없이 체험 모드 그림)를 보여 주는 칸
-let demoWearing = false;   // 헬멧 없이 체험 모드에서 "헬멧 쓴 상태"를 골랐는지
+let camBox = null;         // 지금 카메라(또는 그림 얼굴)를 보여 주는 칸
+let helmetLayer = null;    // 카메라 위에 겹쳐서 가상 헬멧을 그리는 투명한 그림판
 
 // 대여 전 인증
 let checkStartTime = 0;
@@ -89,6 +90,9 @@ function showScreen(name) {
   if (name === "home" || name === "detail") {
     stopLoop();
     stopCamera();
+    noCamera = false;
+    usedVirtualHelmet = false;
+    setVirtualHelmet(false);
   }
   if (name === "home") selectPin(null); // 목록으로 돌아오면 핀 선택 풀기
 }
@@ -160,23 +164,34 @@ function stopCamera() {
   }
 }
 
-// 카메라 화면(또는 헬멧 없이 체험 모드 그림)을 어느 칸에 보여 줄지 정하기
+// 카메라 화면(또는 그림 얼굴)을 어느 칸에 보여 줄지 정하기
 function showCameraIn(box) {
   camBox = box;
   box.innerHTML = "";
-  if (devMode) {
-    box.innerHTML = demoFace(demoWearing);
+  if (noCamera) {
+    box.innerHTML = demoFace(virtualHelmet);
   } else if (webcam) {
-    box.appendChild(webcam.canvas);
+    helmetLayer = document.createElement("canvas");
+    helmetLayer.className = "helmet-layer";
+    helmetLayer.width = helmetLayer.height = 640;
+    box.append(webcam.canvas, helmetLayer);
   }
 }
 
 // 지금 화면이 "헬멧 착용"일 확률 (0 ~ 1)
+// 가상 헬멧을 쓰면 AI 대신, 얼굴이 잘 보이는지(헬멧이 얼굴에 씌워졌는지)로 정해요
 async function getHelmetProbability() {
-  if (devMode) {
-    return demoWearing ? 0.9 + Math.random() * 0.08 : 0.05 + Math.random() * 0.1;
-  }
+  if (noCamera) return virtualHelmet ? 1 : 0;
+
   webcam.update();
+  if (virtualHelmet) {
+    const pose = findHelmetPose(webcam.canvas);
+    paintHelmet(helmetLayer, pose);
+    camBox.classList.toggle("guided", helmetGuided); // 얼굴을 못 찾으면 맞출 원을 다시 보여 줘요
+    return pose ? 1 : 0;
+  }
+  paintHelmet(helmetLayer, null);
+  if (!model) return 0;
   const predictions = await model.predict(webcam.canvas);
   const helmet = predictions.find((p) => p.className === HELMET_CLASS);
   return helmet ? helmet.probability : 0;
@@ -231,6 +246,15 @@ function displayPercent(probability, now) {
     lastShownTime = now;
   }
   return shownPercent;
+}
+
+// 착용 확률 칸에 보여 줄 내용. 가상 헬멧은 AI가 판단한 것이 아니라서 %로 보여 주지 않아요
+function helmetReading(probability, now) {
+  const percent = displayPercent(probability, now);
+  if (!virtualHelmet && !noCamera) return { label: "헬멧 착용 확률", text: percent + "%", percent };
+  const wearing = probability >= PASS_PROBABILITY;
+  const waiting = virtualHelmet ? "얼굴 찾는 중" : "미착용";
+  return { label: "가상 헬멧", text: wearing ? "착용" : waiting, percent: wearing ? 100 : 0 };
 }
 
 
@@ -309,30 +333,52 @@ $("btn-cancel-check").addEventListener("click", () => {
 
 // [대여하기]를 누르면 안내 화면을 읽는 동안 카메라를 미리 켜 둬요
 document.querySelector('#screen-detail [data-go="guide"]').addEventListener("click", () => {
-  if (!devMode) startCamera().catch(() => {}); // 오류는 [인증 시작] 때 화면에 보여 줘요
+  // 오류는 [인증 시작]이나 [가상 헬멧 쓰기]를 누를 때 화면에 보여 줘요
+  startCamera().catch(() => {});
+  loadFaceTracker().catch(() => {});
 });
 
+// 카메라를 켤 수 없을 때: 그림 얼굴로 체험
+$("btn-no-camera").addEventListener("click", () => {
+  noCamera = true;
+  startCheck();
+});
+
+let checkToken = 0;
 async function startCheck() {
+  const myToken = ++checkToken;
   showScreen("check");
-  $("cam-box").classList.remove("ok");
+  $("cam-box").innerHTML = "";
+  $("no-camera-help").hidden = true;
+  $("check-wear").hidden = true;
+  setVirtualHelmet(false); // 맨머리로 시작해서, 헬멧이 없으면 막히는 것부터 겪어 봐요
   resetDisplay();
   updateCheckScreen(0, 0, 0, 0);
 
-  if (devMode) {
-    setDemoWearing(false);
-  } else {
+  if (!noCamera) {
     try {
-      if (!model || !webcam) setStatus("AI 모델과 카메라를 준비하는 중이에요...");
-      await Promise.all([loadModel(), startCamera()]); // 이미 준비됐으면 바로 넘어가요
+      if ((hasModel && !model) || !webcam) setStatus("AI 모델과 카메라를 준비하는 중이에요...");
+      await Promise.all([hasModel ? loadModel() : null, startCamera()]); // 이미 준비됐으면 바로 넘어가요
     } catch (error) {
+      if (myToken !== checkToken || $("screen-check").hidden) return;
       stopCamera();
       const message = error && error.message ? error.message : String(error);
-      setStatus("시작하지 못했어요: " + message, "no");
+      setStatus(/open your camera/i.test(message) ? "카메라를 켤 수 없어요." : "시작하지 못했어요: " + message, "no");
+      $("no-camera-help").hidden = false;
       return;
+    }
+    if (myToken !== checkToken || $("screen-check").hidden) return; // 준비하는 사이에 취소했으면 끝
+
+    // 예열: 시간을 재기 전에 내 얼굴로 한 번 찾아 둬서, 가상 헬멧이 바로 씌워지게 해요
+    if (faceTracker) {
+      webcam.update();
+      findFacePose(webcam.canvas);
+      resetHelmet();
     }
   }
 
   showCameraIn($("cam-box"));
+  $("check-wear").hidden = false;
   wearingSince = null;
   checkStartTime = performance.now();
   startLoop(onCheckResult);
@@ -348,23 +394,26 @@ function onCheckResult(probability, now) {
   const heldSeconds = wearingSince === null ? 0 : (now - wearingSince) / 1000;
   const elapsedSeconds = (now - checkStartTime) / 1000;
 
-  updateCheckScreen(probability, displayPercent(probability, now), heldSeconds, elapsedSeconds);
+  updateCheckScreen(probability, now, heldSeconds, elapsedSeconds);
 
   if (heldSeconds >= PASS_SECONDS) {
     stopLoop(); // 카메라는 끄지 않고 주행까지 이어서 써요
     $("pass-desc").textContent = `${selectedBoard.id} 킥보드 잠금이 풀렸어요.`;
+    $("pass-virtual").hidden = !virtualHelmet;
     showScreen("pass");
   } else if (elapsedSeconds >= TIME_LIMIT_SECONDS) {
     stopLoop(); // 카메라는 켜 둬서 [다시 인증] 때 바로 켜지게
     $("fail-desc").textContent =
-      `${TIME_LIMIT_SECONDS}초 안에 헬멧 착용을 확인하지 못했어요. 헬멧을 쓰고 얼굴이 잘 보이게 다시 시도해 주세요.`;
+      `${TIME_LIMIT_SECONDS}초 안에 헬멧 착용을 확인하지 못해서 킥보드를 빌릴 수 없어요. 헬멧이 없다면 다시 인증할 때 [가상 헬멧 쓰기]를 눌러 보세요.`;
     showScreen("fail");
   }
 }
 
-function updateCheckScreen(probability, percent, heldSeconds, elapsedSeconds) {
-  $("prob-text").textContent = percent + "%";
-  $("prob-fill").style.width = percent + "%";
+function updateCheckScreen(probability, now, heldSeconds, elapsedSeconds) {
+  const reading = helmetReading(probability, now);
+  $("prob-label").textContent = reading.label;
+  $("prob-text").textContent = reading.text;
+  $("prob-fill").style.width = reading.percent + "%";
 
   const held = Math.min(heldSeconds, PASS_SECONDS);
   $("progress-text").textContent = held.toFixed(1) + " / " + PASS_SECONDS + "초";
@@ -375,10 +424,14 @@ function updateCheckScreen(probability, percent, heldSeconds, elapsedSeconds) {
 
   const wearing = probability >= PASS_PROBABILITY;
   $("cam-box").classList.toggle("ok", wearing);
-  setStatus(
-    wearing ? "헬멧이 보여요. 그대로 있어 주세요." : "헬멧을 쓰고 카메라를 정면으로 봐 주세요.",
-    wearing ? "ok" : ""
-  );
+  if (wearing) {
+    if (virtualHelmet && helmetGuided) setStatus("얼굴을 가운데 원에 맞춰 주세요.", "ok");
+    else setStatus(virtualHelmet ? "가상 헬멧을 썼어요. 그대로 있어 주세요." : "헬멧이 보여요. 그대로 있어 주세요.", "ok");
+  } else if (virtualHelmet) {
+    setStatus("얼굴이 화면 가운데 오게 해 주세요.");
+  } else {
+    setStatus("헬멧이 없으면 출발할 수 없어요.", "no");
+  }
 }
 
 function setStatus(text, kind = "") {
@@ -411,7 +464,9 @@ $("btn-start-ride").addEventListener("click", () => {
 
 function onRideResult(probability, now) {
   const wearing = probability >= PASS_PROBABILITY;
-  $("ride-prob").textContent = displayPercent(probability, now) + "%";
+  const reading = helmetReading(probability, now);
+  $("ride-prob-label").textContent = reading.label;
+  $("ride-prob").textContent = reading.text;
   $("ride-cam").classList.toggle("ok", wearing);
 
   if (rideState === "on") {
@@ -460,11 +515,15 @@ function renderRideAlert(now) {
 
   alertBox.dataset.state = rideState;
   badge.dataset.state = rideState;
+  // 실제 헬멧으로 잘 타고 있으면 가상 헬멧 버튼은 필요 없어요
+  $("ride-wear").hidden = !usedVirtualHelmet && rideState === "on";
 
   if (rideState === "on") {
     badge.textContent = "주행 중";
     $("ride-alert-title").textContent = "헬멧 착용 중";
-    $("ride-alert-text").textContent = "주행 중에도 카메라로 계속 확인해요.";
+    $("ride-alert-text").textContent = usedVirtualHelmet
+      ? "주행 중에 헬멧을 벗으면 어떻게 될까요? 아래에서 벗어 보세요."
+      : "주행 중에도 카메라로 계속 확인해요.";
     bar.hidden = true;
   } else if (rideState === "warning") {
     const elapsed = (now - warningStartTime) / 1000;
@@ -518,37 +577,56 @@ function rideFee(seconds) {
 }
 
 
-// ----- 10. 헬멧 없이 체험 모드 (헬멧 없이 흐름 확인용) -----
+// ----- 10. 가상 헬멧 쓰기 / 벗기 -----
 
-const devToggle = $("dev-toggle");
+const wearButtons = document.querySelectorAll(".wear-btn");
+wearButtons.forEach((button) => {
+  button.addEventListener("click", () => toggleVirtualHelmet());
+});
 
-function setDevMode(on) {
-  devMode = on || !hasModel;
-  devToggle.checked = devMode;
-  document.querySelectorAll("[data-demo]").forEach((panel) => {
-    panel.hidden = !devMode;
-  });
-  // 실제 카메라 인증일 때만 보이는 안내는 반대로
-  document.querySelectorAll("[data-real]").forEach((panel) => {
-    panel.hidden = devMode;
-  });
+async function toggleVirtualHelmet() {
+  if (virtualHelmet) {
+    setVirtualHelmet(false);
+    return;
+  }
+  if (!noCamera && !faceTracker) {
+    const myLoop = loopId;
+    setWearButtons("헬멧을 가져오는 중이에요...", "처음 한 번만 조금 걸려요.", true);
+    try {
+      await loadFaceTracker();
+    } catch (error) {
+      setWearButtons("가상 헬멧 쓰기", "불러오지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
+      return;
+    }
+    if (myLoop !== loopId) { // 기다리는 사이에 다른 화면으로 넘어갔으면 씌우지 않아요
+      setVirtualHelmet(virtualHelmet);
+      return;
+    }
+  }
+  setVirtualHelmet(true);
 }
 
-devToggle.addEventListener("change", () => setDevMode(devToggle.checked));
-
-if (!hasModel) {
-  devToggle.disabled = true;
-  $("dev-note").textContent = "지금은 헬멧 없이 체험하는 방식으로만 동작해요.";
+function setVirtualHelmet(on) {
+  virtualHelmet = on;
+  if (on) usedVirtualHelmet = true;
+  resetHelmet();
+  if (noCamera && camBox) camBox.innerHTML = demoFace(on);
+  document.querySelectorAll(".cam").forEach((box) => box.classList.toggle("virtual", on));
+  document.querySelectorAll(".cam").forEach((box) => box.classList.remove("guided"));
+  if (on) {
+    setWearButtons("가상 헬멧 벗기", "누르면 헬멧을 벗어요.");
+  } else {
+    setWearButtons("가상 헬멧 쓰기", "헬멧이 없다면 눌러서 내 얼굴에 씌워 보세요.");
+  }
 }
-setDevMode(false);
-document.querySelectorAll(".demo-on").forEach((b) => b.addEventListener("click", () => setDemoWearing(true)));
-document.querySelectorAll(".demo-off").forEach((b) => b.addEventListener("click", () => setDemoWearing(false)));
 
-function setDemoWearing(wearing) {
-  demoWearing = wearing;
-  document.querySelectorAll(".demo-on").forEach((b) => b.setAttribute("aria-pressed", String(wearing)));
-  document.querySelectorAll(".demo-off").forEach((b) => b.setAttribute("aria-pressed", String(!wearing)));
-  if (camBox) camBox.innerHTML = demoFace(wearing);
+function setWearButtons(title, note, loading = false) {
+  wearButtons.forEach((button) => {
+    button.querySelector("strong").textContent = title;
+    button.querySelector(".wear-note").textContent = note;
+    button.disabled = loading;
+    button.classList.toggle("on", virtualHelmet);
+  });
 }
 
 // 카메라 대신 보여 줄 얼굴 그림

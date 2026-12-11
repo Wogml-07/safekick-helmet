@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261212f">
 </head>
 <body>
   <div class="app" data-screen="home">
@@ -73,19 +73,74 @@
         <p class="desc">지도나 목록에서 탈 킥보드를 골라 주세요.</p>
         <ul class="board-list" id="board-list"></ul>
 
-        <!-- 헬멧 없이 체험 모드 스위치: 켜면 헬멧 없이 버튼으로 착용 여부를 흉내 낼 수 있어요 -->
-        <label class="dev-row" for="dev-toggle">
-          <span class="dev-text">
-            <strong>헬멧 없이 체험</strong>
-            <span class="dev-note" id="dev-note">지금 헬멧이 없다면 켜 주세요. 버튼으로 착용 여부를 대신 골라요.</span>
-          </span>
-          <span class="switch">
-            <input type="checkbox" id="dev-toggle">
-            <span class="track"></span>
-          </span>
-        </label>
+        <!-- 헬멧이 없는 사람도 체험할 수 있다는 안내 -->
+        <p class="notice"><strong>헬멧이 없어도 체험할 수 있어요.</strong> 카메라에 비친 내 얼굴에 가상 헬멧을 씌워 드려요.</p>
 
-        <p class="footnote">카메라 영상은 이 기기 안에서만 확인하고 저장·전송하지 않아요. 실제 결제나 대여는 일어나지 않는 체험용 화면이에요.</p>
+        <button class="about-btn" data-go="about" type="button">
+          <span class="about-text">
+            <strong>체험 전에 읽어 주세요</strong>
+            <span>카메라 영상은 저장·전송하지 않아요</span>
+          </span>
+          <span class="about-arrow" aria-hidden="true">›</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- 체험 안내 화면 (첫 화면의 [체험 전에 읽어 주세요]) -->
+    <section class="screen page" id="screen-about" hidden>
+      <header class="top">
+        <button class="back" data-go="home" type="button" aria-label="뒤로">←</button>
+        <span class="top-title">체험 안내</span>
+        <span></span>
+      </header>
+
+      <h1 class="title">체험 전에 읽어 주세요</h1>
+
+      <section class="about-block">
+        <h2>어떤 프로그램인가요?</h2>
+        <p>전동킥보드를 빌릴 때와 타는 동안 <strong>AI가 카메라로 헬멧 착용을 확인</strong>하면 어떨지 미리 체험해 보는 시제품이에요.</p>
+        <p>한성대학교 2026-2학기 <strong>「AI+X 전공디자인 프리캡스톤」</strong> 수업에서 TT조가 만들었어요. 서울시의 도시 문제를 청년의 시각에서 해결해 보는 팀 프로젝트 수업이고, TT조는 '미래 모빌리티 &amp; 스마트시티'를 주제로 전동킥보드 헬멧 문제를 다루고 있어요.</p>
+      </section>
+
+      <section class="about-block">
+        <h2>카메라와 개인정보</h2>
+        <ul>
+          <li>카메라 영상은 <strong>이 기기의 브라우저 안에서만</strong> 확인해요. 서버로 보내거나 사진·영상으로 저장하지 않아요.</li>
+          <li>얼굴은 헬멧을 썼는지 확인하고 가상 헬멧을 씌울 위치를 찾는 데만 써요. <strong>누구인지 알아내지 않아요.</strong></li>
+          <li>이름, 연락처, 실제 위치, 결제 정보는 받지 않아요.</li>
+          <li>반납하거나 킥보드 목록으로 돌아가면 카메라가 꺼져요.</li>
+          <li>AI를 실행할 파일을 내려받으려고 구글 등 외부 서버에 접속하지만, 이때도 카메라 영상은 보내지 않아요.</li>
+        </ul>
+      </section>
+
+      <section class="about-block caution">
+        <h2>안전하게 체험해 주세요</h2>
+        <ul>
+          <li><strong>실제로 킥보드를 타거나 걸으면서 체험하지 마세요.</strong> 안전한 곳에 멈춰서 해 주세요.</li>
+          <li>밝은 곳에서 얼굴이 화면 가운데 크게 보이게 해 주세요.</li>
+          <li>다른 사람이 함께 찍히지 않도록 혼자 있는 쪽을 비춰 주세요.</li>
+          <li>처음 열 때 AI 파일을 내려받으니 와이파이에서 체험하는 것이 좋아요.</li>
+        </ul>
+      </section>
+
+      <section class="about-block">
+        <h2>AI가 잘못 판단할 수 있어요</h2>
+        <p>헬멧을 쓴 모습과 쓰지 않은 모습을 각각 600장씩, 여러 장소와 조명, 각도에서 직접 찍어 학습시켰어요. 하지만 모든 사람과 헬멧, 환경을 담기에는 <strong>학습 데이터가 아직 부족해요.</strong></p>
+        <p>그래서 헬멧을 썼는데 인식하지 못하거나, 쓰지 않았는데 쓴 것으로 판단할 수 있어요. 그럴 때는 밝은 곳에서 정면을 보고 다시 시도해 주세요. 인증에 통과했다고 안전이 보장되는 것은 아니에요.</p>
+      </section>
+
+      <section class="about-block">
+        <h2>알아 두세요</h2>
+        <ul>
+          <li>지도, 킥보드, 요금은 모두 가상이에요. <strong>실제 대여나 결제는 일어나지 않아요.</strong></li>
+          <li>가상 헬멧은 체험을 위한 그림이에요. <strong>실제로 탈 때는 꼭 진짜 헬멧을 쓰고 턱끈까지 채워 주세요.</strong></li>
+        </ul>
+      </section>
+
+      <p class="footnote">만든 사람 · 한성대학교 TT조</p>
+
+      <div class="cta">
+        <button class="btn primary" data-go="home" type="button">확인했어요</button>
       </div>
     </section>
 
@@ -136,6 +191,8 @@
         <li><strong>3초 동안</strong> 그대로 있으면 인증이 끝나요.</li>
       </ol>
 
+      <p class="notice"><strong>지금 헬멧이 없나요?</strong> 그대로 인증을 시작해 보세요. 다음 화면에서 내 얼굴에 가상 헬멧을 씌울 수 있어요.</p>
+
       <div class="cta">
         <button class="btn primary" id="btn-start-check" type="button">인증 시작</button>
       </div>
@@ -155,7 +212,7 @@
 
       <div class="meter">
         <div class="meter-label">
-          <span>헬멧 착용 확률</span>
+          <span id="prob-label">헬멧 착용 확률</span>
           <span id="prob-text">0%</span>
         </div>
         <div class="bar"><div class="bar-fill" id="prob-fill"></div><div class="bar-line"></div></div>
@@ -169,19 +226,21 @@
         <div class="bar"><div class="bar-fill pass" id="progress-fill"></div></div>
       </div>
 
-      <!-- 실제 카메라 인증일 때만 보이는 안내: 헬멧이 없는 사람이 여기서 막히지 않게 -->
-      <div class="real-help" data-real>
-        <p class="desc">헬멧이 없다면 킥보드 목록 화면으로 돌아가 <strong>'헬멧 없이 체험'</strong>을 켜 주세요.</p>
-        <button class="btn ghost" data-go="home" type="button">킥보드 목록으로 돌아가기</button>
-      </div>
+      <!-- 헬멧이 없는 사람용: 누르면 얼굴 위에 가상 헬멧이 씌워져요 -->
+      <button class="wear-btn" id="check-wear" type="button">
+          <span class="wear-icon" aria-hidden="true">
+            <svg viewBox="0 0 40 32"><path d="M3 26C1 11 9 3 20 3s19 8 17 23c-5-4-11-5-17-5S8 22 3 26Z" fill="#F26B1D"/><path d="M3 26c5-4 11-5 17-5s12 1 17 5" fill="none" stroke="#26302C" stroke-width="2.5" stroke-linecap="round"/><g fill="#3A1B0B"><rect x="18.5" y="7" width="3" height="9" rx="1.5"/><rect x="11" y="8.5" width="3" height="8" rx="1.5"/><rect x="26" y="8.5" width="3" height="8" rx="1.5"/></g></svg>
+          </span>
+          <span class="wear-text">
+            <strong>가상 헬멧 쓰기</strong>
+            <span class="wear-note">헬멧이 없다면 눌러서 내 얼굴에 씌워 보세요.</span>
+          </span>
+        </button>
 
-      <!-- 헬멧 없이 체험 모드일 때만 보이는 버튼 -->
-      <div class="demo" data-demo hidden>
-        <p class="demo-title">헬멧 없이 체험 중 · 착용 여부를 골라 주세요</p>
-        <div class="demo-buttons">
-          <button class="chip demo-on" type="button" aria-pressed="false">헬멧 쓴 상태</button>
-          <button class="chip demo-off" type="button" aria-pressed="true">헬멧 벗은 상태</button>
-        </div>
+      <!-- 카메라를 켤 수 없을 때만 보이는 안내 -->
+      <div class="no-camera-help" id="no-camera-help" hidden>
+        <p class="desc">카메라 사용을 <strong>허용</strong>했는지 확인해 주세요. 카메라 없이 그림 얼굴로도 체험할 수 있어요.</p>
+        <button class="btn primary" id="btn-no-camera" type="button">카메라 없이 체험</button>
       </div>
     </section>
 
@@ -191,6 +250,7 @@
         <div class="result-mark ok">✓</div>
         <h1 class="title">헬멧 착용 확인 완료</h1>
         <p class="desc" id="pass-desc">킥보드 잠금이 풀렸어요.</p>
+        <p class="notice" id="pass-virtual" hidden>가상 헬멧으로 체험 중이에요. 실제로 탈 때는 꼭 진짜 헬멧을 써 주세요.</p>
       </div>
       <div class="cta">
         <button class="btn primary" id="btn-start-ride" type="button">주행 시작</button>
@@ -203,6 +263,7 @@
         <div class="result-mark no">!</div>
         <h1 class="title">헬멧 착용이 확인되지 않았어요</h1>
         <p class="desc" id="fail-desc">헬멧을 쓰고 얼굴이 잘 보이게 다시 시도해 주세요.</p>
+        <p class="notice"><strong>헬멧을 썼는데도 안 되나요?</strong> 학습 데이터가 부족해 AI가 잘못 판단했을 수 있어요. 밝은 곳에서 정면을 보고 다시 해 보세요.</p>
       </div>
       <div class="cta">
         <button class="btn primary" id="btn-retry" type="button">다시 인증</button>
@@ -237,16 +298,18 @@
 
         <dl class="stats stats-2">
           <div><dt>현재 요금</dt><dd id="ride-fee">0원</dd></div>
-          <div><dt>헬멧 착용 확률</dt><dd id="ride-prob">0%</dd></div>
+          <div><dt id="ride-prob-label">헬멧 착용 확률</dt><dd id="ride-prob">0%</dd></div>
         </dl>
 
-        <div class="demo" data-demo hidden>
-          <p class="demo-title">헬멧 없이 체험 중 · 착용 여부를 골라 주세요</p>
-          <div class="demo-buttons">
-            <button class="chip demo-on" type="button" aria-pressed="false">헬멧 쓴 상태</button>
-            <button class="chip demo-off" type="button" aria-pressed="true">헬멧 벗은 상태</button>
-          </div>
-        </div>
+        <button class="wear-btn" id="ride-wear" type="button">
+          <span class="wear-icon" aria-hidden="true">
+            <svg viewBox="0 0 40 32"><path d="M3 26C1 11 9 3 20 3s19 8 17 23c-5-4-11-5-17-5S8 22 3 26Z" fill="#F26B1D"/><path d="M3 26c5-4 11-5 17-5s12 1 17 5" fill="none" stroke="#26302C" stroke-width="2.5" stroke-linecap="round"/><g fill="#3A1B0B"><rect x="18.5" y="7" width="3" height="9" rx="1.5"/><rect x="11" y="8.5" width="3" height="8" rx="1.5"/><rect x="26" y="8.5" width="3" height="8" rx="1.5"/></g></svg>
+          </span>
+          <span class="wear-text">
+            <strong>가상 헬멧 쓰기</strong>
+            <span class="wear-note">헬멧이 없다면 눌러서 내 얼굴에 씌워 보세요.</span>
+          </span>
+        </button>
 
         <button class="btn primary" id="btn-return" type="button">반납하기</button>
       </div>
@@ -277,6 +340,7 @@
   <!-- 티처블 머신 라이브러리 (버전을 고정해 두었어요) -->
   <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js"></script>
-  <script src="script.js"></script>
+  <script src="helmet.js?v=20261212f"></script>
+  <script src="script.js?v=20261212f"></script>
 </body>
 </html>

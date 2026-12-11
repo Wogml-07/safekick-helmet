@@ -324,42 +324,6 @@ button:focus-visible { outline: 3px solid var(--helmet); outline-offset: 2px; }
 .batt-icon i { display: block; height: 100%; border-radius: 1px; background: currentColor; }
 .batt.low { color: var(--helmet); }
 
-/* 헬멧 없이 체험 스위치 */
-.dev-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 14px 16px;
-  border-radius: 16px;
-  background: var(--ground);
-  cursor: pointer;
-}
-.dev-text { display: flex; flex-direction: column; gap: 2px; }
-.dev-text strong { font-size: 16px; }
-.dev-note { font-size: 14px; color: var(--muted); line-height: 1.5; }
-.switch { position: relative; flex-shrink: 0; width: 52px; height: 30px; }
-.switch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
-.track {
-  position: absolute; inset: 0;
-  border-radius: 999px;
-  background: #B9C6C0;
-  transition: background 0.15s;
-  pointer-events: none;
-}
-.track::after {
-  content: "";
-  position: absolute; top: 3px; left: 3px;
-  width: 24px; height: 24px; border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
-  transition: transform 0.15s;
-}
-.switch input:checked + .track { background: var(--brand); }
-.switch input:checked + .track::after { transform: translateX(22px); }
-.switch input:focus-visible + .track { outline: 3px solid var(--helmet); outline-offset: 2px; }
-.switch input:disabled + .track { opacity: 0.6; }
-
 
 /* ===== 킥보드 정보 ===== */
 .detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -411,6 +375,35 @@ button:focus-visible { outline: 3px solid var(--helmet); outline-offset: 2px; }
   line-height: 1.6;
 }
 .notice strong { color: #C9520F; }
+
+
+/* ===== 체험 안내 ===== */
+.about-btn {                /* 첫 화면 아래 버튼 */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--ground);
+  text-align: left;
+  cursor: pointer;
+}
+.about-btn:active { background: var(--line); }
+.about-text { display: flex; flex-direction: column; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.about-text strong { font-size: 16px; color: var(--ink); }
+.about-arrow { font-size: 26px; line-height: 1; color: var(--muted); }
+
+.about-block { padding: 18px; border-radius: 16px; background: var(--ground); }
+.about-block h2 { margin: 0 0 8px; font-size: 18px; line-height: 1.4; }
+.about-block p { margin: 0; }
+.about-block p + p { margin-top: 10px; }
+.about-block ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
+.about-block li::marker { color: var(--brand); }
+.about-block.caution { background: var(--helmet-soft); }
+.about-block.caution li::marker { color: var(--helmet); }
 
 
 /* ===== 안내 순서 ===== */
@@ -499,27 +492,47 @@ button:focus-visible { outline: 3px solid var(--helmet); outline-offset: 2px; }
   width: 2px; background: var(--ink);
 }
 
-.real-help { display: flex; flex-direction: column; gap: 10px; padding-bottom: 24px; }
-
-/* 시연 모드 */
-.demo {
-  padding: 12px;
-  border: 1px dashed #C7D1CC;
-  border-radius: 16px;
-  display: flex; flex-direction: column; gap: 8px;
-}
-.page .demo { margin-bottom: 24px; }
-.demo-title { margin: 0; font-size: 14px; color: var(--muted); }
-.demo-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.chip {
-  min-height: 44px;
-  border: 1px solid var(--line);
+/* 카메라 위에 겹치는 가상 헬멧 그림판 */
+.cam .helmet-layer { position: absolute; inset: 0; }
+.cam.virtual:not(.guided)::after { display: none; }  /* 헬멧을 쓰면 가이드 원은 숨겨요 */
+.cam.virtual::before {
+  content: "가상 헬멧 체험 중";
+  position: absolute;
+  left: 12px; top: 12px;
+  z-index: 1;
+  padding: 3px 10px;
   border-radius: 999px;
-  background: var(--card);
-  font-size: 15px;
+  background: rgba(23, 34, 30, 0.75);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.cam-small.virtual::before { content: "가상"; left: 6px; top: 6px; padding: 1px 7px; font-size: 12px; }
+
+/* 가상 헬멧 쓰기 / 벗기 버튼 */
+.wear-btn {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 2px solid var(--helmet);
+  border-radius: 16px;
+  background: var(--helmet-soft);
+  text-align: left;
   cursor: pointer;
 }
-.chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.wear-btn:active { transform: scale(0.98); }
+.wear-btn:disabled { opacity: 0.65; cursor: wait; }
+.wear-btn.on { border-color: var(--line); background: var(--card); }
+.page .wear-btn { margin-bottom: 24px; }
+.wear-icon { flex-shrink: 0; width: 46px; }
+.wear-icon svg { display: block; width: 100%; }
+.wear-text { display: flex; flex-direction: column; }
+.wear-text strong { font-size: 17px; line-height: 1.4; }
+.wear-note { font-size: 14px; line-height: 1.45; color: var(--muted); }
+
+.no-camera-help { display: flex; flex-direction: column; gap: 14px; padding-bottom: 24px; }
 
 
 /* ===== 결과 화면 ===== */
@@ -582,7 +595,7 @@ button:focus-visible { outline: 3px solid var(--helmet); outline-offset: 2px; }
   font-variant-numeric: tabular-nums;
   margin-top: 4px;
 }
-.cam-small { width: 104px; flex-shrink: 0; border-radius: 18px; }
+.cam-small { width: 132px; flex-shrink: 0; border-radius: 18px; }
 .cam-small::after { border-width: 2px; }
 
 /* 주행 중 알림 */
