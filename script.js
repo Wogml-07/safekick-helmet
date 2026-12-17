@@ -97,6 +97,39 @@ function showScreen(name) {
   if (name === "home") selectPin(null); // 목록으로 돌아오면 핀 선택 풀기
 }
 
+// 휴대폰의 [뒤로 가기]를 눌러도 사이트를 나가지 않고 앱 안에서 한 화면 뒤로 가게 해요.
+// 방문 기록에 "막이" 한 칸을 넣어 두고, 뒤로 가기로 그 칸이 빠질 때마다 다시 채워요.
+const BACK_TO = { about: "home", detail: "home", guide: "detail", pass: "home", fail: "home", done: "home" };
+
+history.replaceState({ app: "base" }, "");
+history.pushState({ app: "guard" }, "");
+
+window.addEventListener("popstate", () => {
+  const current = document.querySelector(".app").dataset.screen;
+  if (current === "home") {
+    history.back(); // 첫 화면에서는 원래대로 사이트를 나가요
+    return;
+  }
+  history.pushState({ app: "guard" }, "");
+  if (current === "check") {
+    $("btn-cancel-check").click();
+  } else if (current === "ride") {
+    showToast("주행 중에는 [반납하기]로 끝낼 수 있어요.");
+  } else {
+    showScreen(BACK_TO[current] || "home");
+  }
+});
+
+// 화면 아래에 잠깐 떴다 사라지는 알림
+let toastTimer = null;
+function showToast(text) {
+  const toast = $("toast");
+  toast.textContent = text;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 2500);
+}
+
 // data-go="화면이름" 이 붙은 버튼은 누르면 그 화면으로 이동
 document.querySelectorAll("[data-go]").forEach((button) => {
   button.addEventListener("click", () => showScreen(button.dataset.go));
@@ -180,37 +213,62 @@ function showCameraIn(box) {
 
 // 지금 화면이 "헬멧 착용"일 확률 (0 ~ 1)
 // 가상 헬멧을 쓰면 AI 대신, 얼굴이 잘 보이는지(헬멧이 얼굴에 씌워졌는지)로 정해요
+let helmetPose = null; // 가상 헬멧을 그릴 위치 (얼굴을 찾을 때마다 바뀌어요)
+
 async function getHelmetProbability() {
   if (noCamera) return virtualHelmet ? 1 : 0;
 
-  webcam.update();
   if (virtualHelmet) {
-    const pose = findHelmetPose(webcam.canvas);
-    paintHelmet(helmetLayer, pose);
+    helmetPose = findHelmetPose(webcam.canvas);
     camBox.classList.toggle("guided", helmetGuided); // 얼굴을 못 찾으면 맞출 원을 다시 보여 줘요
-    return pose ? 1 : 0;
+    return helmetPose ? 1 : 0;
   }
-  paintHelmet(helmetLayer, null);
+  helmetPose = null;
   if (!model) return 0;
   const predictions = await model.predict(webcam.canvas);
   const helmet = predictions.find((p) => p.className === HELMET_CLASS);
   return helmet ? helmet.probability : 0;
 }
 
-// 1초에 수십 번 판단을 반복하는 장치.
+// 카메라 화면은 매 장면 새로 그리고, 판단은 정해진 간격으로만 해요.
+// 쉬지 않고 판단하면 휴대폰이 뜨거워지고 배터리가 빨리 닳아요.
+const AI_INTERVAL_MS = 100;   // 헬멧 판단 AI: 1초에 10번
+const FACE_INTERVAL_MS = 50;  // 가상 헬멧 얼굴 찾기: 1초에 20번 (헬멧이 얼굴을 잘 따라가도록)
+
 // startLoop(할일) 하면 판단 결과가 나올 때마다 "할일"을 실행해요.
 let loopId = 0;
 function startLoop(onResult) {
   const myId = ++loopId;
-  async function tick() {
-    if (myId !== loopId) return;              // 다른 반복이 시작됐거나 멈췄으면 끝
-    const rawProbability = await getHelmetProbability();
-    if (myId !== loopId) return;
+  let busy = false;   // 판단하는 중인지 (끝나기 전에는 새로 시작하지 않아요)
+  let lastRun = 0;
+
+  function frame() {
+    if (myId !== loopId) return; // 다른 반복이 시작됐거나 멈췄으면 끝
     const now = performance.now();
-    onResult(smooth(rawProbability, now), now); // 평균 낸 확률로 판단해요
-    requestAnimationFrame(tick);
+
+    // 1) 화면: 카메라와 가상 헬멧 그리기
+    if (webcam && !noCamera) {
+      webcam.update();
+      paintHelmet(helmetLayer, virtualHelmet ? helmetPose : null);
+    }
+
+    // 2) 판단: 간격이 지났고 앞의 판단이 끝났을 때만
+    const interval = virtualHelmet ? FACE_INTERVAL_MS : AI_INTERVAL_MS;
+    if (!busy && now - lastRun >= interval) {
+      busy = true;
+      lastRun = now;
+      getHelmetProbability()
+        .then((rawProbability) => {
+          if (myId !== loopId) return;
+          const time = performance.now();
+          onResult(smooth(rawProbability, time), time); // 평균 낸 확률로 판단해요
+        })
+        .catch((error) => console.warn("판단 오류:", error))
+        .finally(() => { busy = false; });
+    }
+    requestAnimationFrame(frame);
   }
-  requestAnimationFrame(tick);
+  requestAnimationFrame(frame);
 }
 function stopLoop() {
   loopId++;

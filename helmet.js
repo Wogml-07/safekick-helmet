@@ -154,6 +154,7 @@ function findFacePose(canvas) {
 
 // 투명한 그림판(layer)에 헬멧을 그려요. pose가 null이면 지우기만 해요
 function paintHelmet(layer, pose) {
+  if (!layer) return;
   const ctx = layer.getContext("2d");
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, layer.width, layer.height);
